@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# sigmaos-automate — task automation for SigmaOS.
+# Manage systemd .path units: run a command when a file/dir changes.
+# Inspired by systemd.path(5), inotifywait scripts, and GNOME automatons.
+#
+# Commands:
+#   sigmaos-automate list [PATTERN]    List path units and their triggers
+#   sigmaos-automate create NAME PATH UNIT [OPTS]
+#       Create ~/.config/systemd/user/NAME.path + NAME.service.
+#       PATH: file or directory to watch.
+#       UNIT: command to run (service ExecStart).
+#       OPTS: --path-type=glob|executable (default glob)
+#   sigmaos-automate run NAME          Trigger the service now
+#   sigmaos-automate enable|disable N  Enable/disable a path unit
+#   sigmaos-automate remove NAME       Delete path+service units
+#   -h, --help                         Show this help
+#
+# Exit code: 0 ok, 1 usage.
+
+set -u
+PROG="sigmaos-automate"
+SYSTEMCTL="${SIGMAOS_SYSTEMCTL:-systemctl}"
+UNITDIR="$HOME/.config/systemd/user"
+
+usage() {
+    cat <<EOF
+Usage: $PROG <command> [args]
+
+  list [PATTERN]              List .path units + watched paths
+  create NAME PATH UNIT [OPTS]
+      PATH  file/dir to watch; UNIT command for the service.
+      OPTS  --path-type=glob|executable
+  run NAME                    Start the linked service now
+  enable|disable NAME         Enable/disable the path unit
+  remove NAME                 Delete NAME.path + NAME.service
+  -h, --help                  Show this help
+
+Example:
+  $PROG create sync-downloads ~/Downloads '/usr/local/bin/sigmaos-sync.sh'
+  $PROG list
+EOF
+}
+
+svc_for() { echo "${1%.path}.service"; }
+path_for() { echo "${1%.service}.path"; }
+
+cmd_list() {
+    local pat="${1:-}"
+    "$SYSTEMCTL" --user list-units --type=path --all --no-legend --no-pager 2>/dev/null | \
+        awk '{print $1}' | grep '\.path$' | grep -i "$pat" | while read -r u; do
+            local p="${u%.path}"
+            local trigger
+            trigger=$(grep -m1 '^Path' "$UNITDIR/$u" "$UNITDIR/$u".* /etc/systemd/system/$u 2>/dev/null | head -1 | cut -d= -f2-)
+            local state
+            state=$("$SYSTEMCTL" --user is-enabled "$u" 2>/dev/null)
+            printf '%-30s %-10s watches: %s\n' "$u" "$state" "${trigger:-?}"
+        done
+}
+
+cmd_create() {
+    local name="${1:-}" watch="${2:-}" unit_cmd="${3:-}" ptype="glob"
+    shift 3 2>/dev/null || true
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --path-type=*) ptype="${1#*=}"; shift ;;
+            *) echo "Unknown opt: $1" >&2; return 1 ;;
+        esac
+    done
+    [[ -z "$name" || -z "$watch" || -z "$unit_cmd" ]] && { usage; return 1; }
+    [[ "$name" == *.path || "$name" == *.service ]] && name="${name%.*}"
+    [[ "$name" =~ [^a-zA-Z0-9_.-] ]] && { echo "$PROG: invalid name"; return 1; }
+    mkdir -p "$UNITDIR"
+    cat > "$UNITDIR/$name.path" <<EOF
+[Unit]
+Description=$name path trigger
+
+[Path]
+PathChanged=$watch
+PathExistsGlob=$watch
+Unit=$name.service
+
+[Install]
+WantedBy=paths.target
+EOF
+    cat > "$UNITDIR/$name.service" <<EOF
+[Unit]
+Description=$name automation task
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c $(printf '%q' "$unit_cmd")
+EOF
+    "$SYSTEMCTL" --user daemon-reload
+    "$SYSTEMCTL" --user enable --now "$name.path" 2>/dev/null && \
+        echo "Created+enabled $name.path watching $watch" || \
+        echo "Created $name.{path,service} — enable: systemctl --user enable --now $name.path"
+}
+
+cmd_run() {
+    local name="${1:-}"
+    [[ -z "$name" ]] && { echo "Usage: $PROG run NAME"; return 1; }
+    local svc="${name%.path}.service"; [[ "$svc" == "$name" ]] && svc="$name.service"
+    "$SYSTEMCTL" --user start "$svc" && echo "Started $svc"
+}
+
+cmd_enable() {
+    local verb="$1" name="${2:-}"
+    [[ -z "$name" ]] && { echo "Usage: $PROG $verb NAME"; return 1; }
+    local unit="$name"; [[ "$unit" != *.path && "$unit" != *.service ]] && unit="$unit.path"
+    "$SYSTEMCTL" --user "$verb" "$unit" && echo "$unit $verb ok"
+}
+
+cmd_remove() {
+    local name="${1:-}"
+    [[ -z "$name" ]] && { echo "Usage: $PROG remove NAME"; return 1; }
+    local base="${name%.path}"; base="${base%.service}"
+    "$SYSTEMCTL" --user disable --now "$base.path" "$base.service" 2>/dev/null
+    rm -f "$UNITDIR/$base.path" "$UNITDIR/$base.service"
+    "$SYSTEMCTL" --user daemon-reload
+    echo "Removed $base.{path,service}"
+}
+
+case "${1:-list}" in
+    list|"")   shift 2>/dev/null; cmd_list "$@" ;;
+    create)     shift; cmd_create "$@" ;;
+    run)        shift; cmd_run "$@" ;;
+    enable|disable) cmd_enable "$@" ;;
+    remove|rm)  shift; cmd_remove "$@" ;;
+    -h|--help|help) usage; exit 0 ;;
+    *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac
