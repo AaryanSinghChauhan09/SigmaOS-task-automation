@@ -69,6 +69,9 @@ cmd_create() {
     [[ -z "$name" || -z "$watch" || -z "$unit_cmd" ]] && { usage; return 1; }
     [[ "$name" == *.path || "$name" == *.service ]] && name="${name%.*}"
     [[ "$name" =~ [^a-zA-Z0-9_.-] ]] && { echo "$PROG: invalid name"; return 1; }
+    # unit file injection: newline in watch/cmd would add arbitrary directives
+    [[ "$watch" == *$'\n'* || "$unit_cmd" == *$'\n'* ]] && {
+        echo "$PROG: watch path and command must be single-line"; return 1; }
     mkdir -p "$UNITDIR"
     cat > "$UNITDIR/$name.path" <<EOF
 [Unit]
@@ -114,6 +117,7 @@ cmd_remove() {
     local name="${1:-}"
     [[ -z "$name" ]] && { echo "Usage: $PROG remove NAME"; return 1; }
     local base="${name%.path}"; base="${base%.service}"
+    [[ "$base" =~ [^a-zA-Z0-9_.-] ]] && { echo "$PROG: invalid name"; return 1; }
     "$SYSTEMCTL" --user disable --now "$base.path" "$base.service" 2>/dev/null
     rm -f "$UNITDIR/$base.path" "$UNITDIR/$base.service"
     "$SYSTEMCTL" --user daemon-reload
