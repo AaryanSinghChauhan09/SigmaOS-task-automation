@@ -1,6 +1,6 @@
 ---
 name: sigmaos-task-automation-maintenance
-description: Maintain SigmaOS-task-automation (sigmaos): Task automation — systemd .path units: run commands on file/dir change.
+description: "Maintain SigmaOS-task-automation (sigmaos): Task automation — systemd .path units: run commands on file/dir change."
 ---
 
 # SigmaOS-task-automation Maintenance & Parity Skill
