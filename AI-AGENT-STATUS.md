@@ -8,11 +8,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-task-automation
 - **Description:** Task automation — systemd .path units: run commands on file/dir change.
-- **Implementation:** shell tool(s): `sigmaos-automate`
+- **Implementation:** 2 shell script(s), ~112 LOC + shell tool(s): `sigmaos-automate`
 - **Language:** shell · **Maturity:** Stable
 - **Tests:** `tests/` present · **CI workflows:** 1
 - **Last commit:** docs: fix build/test gates in wiki staging and agent rules (2026-12-21)
-- **Working tree:** clean
+- **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
 
