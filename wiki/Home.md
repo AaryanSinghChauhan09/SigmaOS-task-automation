@@ -4,7 +4,7 @@ Task automation — systemd .path units: run commands on file/dir change.
 
 ## Overview
 
-`SigmaOS-task-automation` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-task-automation` — Task automation — systemd .path units: run commands on file/dir change. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, tested code, and SigmaOS identity only.
 
