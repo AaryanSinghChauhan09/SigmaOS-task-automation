@@ -1,6 +1,11 @@
 # Changelog
 
-## [0.1.0] - 2026-12-06
+## Unreleased
 
 ### Added
-- Initial SigmaOS cron component
+
+- initial task-automation component (2026-12-06, `e5ee075`)
+
+### Changed
+
+- sigmaos-automate: validate remove names; block unit-file newline injection (2026-12-07, `764ffde`)
