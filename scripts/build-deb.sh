@@ -71,7 +71,7 @@ Maintainer: SigmaOS Contributors <sigmaos@users.noreply.github.com>
 Section: utils
 Priority: optional
 Description: Task automation — systemd .path units: run commands on file/dir change.
- Task automation — systemd .path units: run commands on file/dir change.
+ SigmaOS component: Task automation — systemd .path units: run commands on file/dir change.
 CTL
 
 PKG_DESC="$(sed -n 's/^Description: //p' "${STAGE}/DEBIAN/control" | head -1)"
