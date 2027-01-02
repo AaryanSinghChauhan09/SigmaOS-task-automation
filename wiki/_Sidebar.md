@@ -1,6 +1,7 @@
 ## SigmaOS-task-automation
 
 - [Home](Home.md)
+- [Development-Plan](Development-Plan.md) — SigmaOS-task-automation — Development Plan
 - [task-automation_Wiki](task-automation_Wiki.md) — SigmaOS-task-automation Component Wiki
 
 ## Fleet
